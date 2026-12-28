@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>2027年 お正月AR｜富士山を登る金太郎</title>
 
+  <!-- OGP（LINE・SNSリンクプレビュー設定） -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="2027年 お正月AR｜富士山を登る金太郎">
   <meta property="og:description" content="アプリ不要！机や床に富士山を登る金太郎の3Dモデルを置いて楽しめます。">
@@ -33,21 +34,14 @@
       z-index: 2;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
-    header h1 { font-size: 18px; letter-spacing: 0.04em; }
-    header p { font-size: 12px; opacity: 0.9; margin-top: 4px; }
-    #status {
-      position: fixed;
-      top: 76px;
-      left: 16px;
-      right: 16px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: rgba(0, 0, 0, 0.65);
+    header h1 {
+      font-size: 18px;
+      letter-spacing: 0.04em;
+    }
+    header p {
       font-size: 12px;
-      line-height: 1.4;
-      z-index: 10;
-      text-align: center;
-      word-break: break-word;
+      opacity: 0.9;
+      margin-top: 4px;
     }
     model-viewer {
       width: 100vw;
@@ -70,6 +64,53 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
       cursor: pointer;
     }
+    .ar-btn:disabled {
+      background: #555;
+      border-color: #999;
+      opacity: 0.85;
+      cursor: default;
+    }
+    .ar-btn:not(:disabled):active {
+      transform: translateX(-50%) scale(0.97);
+    }
+    /* WebXRセッション中のガイド表示 */
+    .ar-guide {
+      display: none;
+      position: fixed;
+      bottom: calc(32px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 32px);
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 13px;
+      text-align: center;
+      pointer-events: none;
+      z-index: 5;
+      white-space: nowrap;
+    }
+    model-viewer[ar-status="session-started"] .ar-guide {
+      display: block;
+    }
+    model-viewer[ar-status="object-placed"] .ar-guide {
+      display: none;
+    }
+    /* AR中にエラーが出た場合の控えめな通知 */
+    #ar-toast {
+      display: none;
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.7);
+      font-size: 12px;
+      z-index: 6;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -78,55 +119,62 @@
     <p>指で回して見る ／ 下のボタンでAR配置</p>
   </header>
 
-  <div id="status">モデルを読み込み準備中...</div>
+  <div id="ar-toast"></div>
 
   <model-viewer
     id="mv"
     src="./kintaro-fuji.glb"
     ios-src="./kintaro-fuji.usdz"
     alt="富士山を登る金太郎の3Dモデル"
+    loading="eager"
+    reveal="auto"
     ar
     ar-modes="webxr scene-viewer quick-look"
+    ar-placement="floor"
     ar-scale="auto"
+    bounds="tight"
+    environment-image="neutral"
+    exposure="1.0"
     shadow-intensity="1.2"
     shadow-softness="0.8"
     camera-controls
     auto-rotate
     touch-action="pan-y">
-    <button slot="ar-button" class="ar-btn">ARで目の前に置く</button>
+    <button slot="ar-button" id="ar-btn" class="ar-btn" disabled>モデル読み込み中...</button>
+    <div class="ar-guide">明るい床や机に向けて、スマホをゆっくり横に動かしてください</div>
   </model-viewer>
 
   <script>
     const mv = document.getElementById('mv');
-    const statusEl = document.getElementById('status');
+    const arBtn = document.getElementById('ar-btn');
+    const toast = document.getElementById('ar-toast');
+    let toastTimer = null;
 
-    window.addEventListener('error', (e) => {
-      statusEl.textContent = 'JSエラー: ' + (e.message || e.type);
-    });
-
-    mv.addEventListener('progress', (e) => {
-      const pct = Math.round((e.detail.totalProgress || 0) * 100);
-      statusEl.textContent = `読み込み中: ${pct}%`;
-    });
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 3500);
+    }
 
     mv.addEventListener('load', () => {
-      const dim = mv.getDimensions ? mv.getDimensions() : null;
-      const sizeText = dim
-        ? ` (サイズ: ${dim.x.toFixed(2)}×${dim.y.toFixed(2)}×${dim.z.toFixed(2)})`
-        : '';
-      statusEl.textContent = '読み込み完了' + sizeText;
+      arBtn.disabled = false;
+      arBtn.textContent = 'ARで目の前に置く';
     });
 
-    mv.addEventListener('error', (e) => {
-      const detail = e.detail ? JSON.stringify(e.detail) : '詳細不明';
-      statusEl.textContent = 'モデル読み込みエラー: ' + detail;
+    mv.addEventListener('error', () => {
+      arBtn.disabled = true;
+      arBtn.textContent = '読み込みに失敗しました';
+      showToast('通信環境を確認して再読み込みしてください');
     });
 
-    setTimeout(() => {
-      if (!customElements.get('model-viewer')) {
-        statusEl.textContent = 'エラー: model-viewer スクリプトが読み込めていません';
+    mv.addEventListener('ar-status', (e) => {
+      if (e.detail.status === 'failed') {
+        showToast('この環境ではARを起動できませんでした');
+      } else if (e.detail.status === 'object-placed') {
+        showToast('指で移動・ピンチで拡大縮小できます');
       }
-    }, 3000);
+    });
   </script>
 </body>
 </html>
