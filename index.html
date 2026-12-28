@@ -5,12 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>2027年 お正月AR｜富士山を登る金太郎</title>
 
-  <!-- OGP（LINE・SNSリンクプレビュー設定） -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="2027年 お正月AR｜富士山を登る金太郎">
   <meta property="og:description" content="アプリ不要！机や床に富士山を登る金太郎の3Dモデルを置いて楽しめます。">
   <meta property="og:url" content="https://shuheihayaishi.github.io/web3dar/">
-  <meta property="og:image" content="https://shuheihayaishi.github.io/web3dar/ogp.png">
+  <meta property="og:image" content="https://shuheihayaishi.github.io/web3dar/ogp.jpg">
   <meta name="twitter:card" content="summary_large_image">
 
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
@@ -34,14 +33,21 @@
       z-index: 2;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
-    header h1 {
-      font-size: 18px;
-      letter-spacing: 0.04em;
-    }
-    header p {
+    header h1 { font-size: 18px; letter-spacing: 0.04em; }
+    header p { font-size: 12px; opacity: 0.9; margin-top: 4px; }
+    #status {
+      position: fixed;
+      top: 76px;
+      left: 16px;
+      right: 16px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.65);
       font-size: 12px;
-      opacity: 0.9;
-      margin-top: 4px;
+      line-height: 1.4;
+      z-index: 10;
+      text-align: center;
+      word-break: break-word;
     }
     model-viewer {
       width: 100vw;
@@ -64,10 +70,63 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
       cursor: pointer;
     }
-    .ar-btn:active {
-      transform: translateX(-50%) scale(0.97);
-    }
   </style>
 </head>
 <body>
-  
+  <header>
+    <h1>富士山を登る金太郎 AR</h1>
+    <p>指で回して見る ／ 下のボタンでAR配置</p>
+  </header>
+
+  <div id="status">モデルを読み込み準備中...</div>
+
+  <model-viewer
+    id="mv"
+    src="./kintaro-fuji.glb"
+    ios-src="./kintaro-fuji.usdz"
+    alt="富士山を登る金太郎の3Dモデル"
+    ar
+    ar-modes="scene-viewer quick-look webxr"
+    ar-scale="auto"
+    shadow-intensity="1.2"
+    shadow-softness="0.8"
+    camera-controls
+    auto-rotate
+    touch-action="pan-y">
+    <button slot="ar-button" class="ar-btn">ARで目の前に置く</button>
+  </model-viewer>
+
+  <script>
+    const mv = document.getElementById('mv');
+    const statusEl = document.getElementById('status');
+
+    window.addEventListener('error', (e) => {
+      statusEl.textContent = 'JSエラー: ' + (e.message || e.type);
+    });
+
+    mv.addEventListener('progress', (e) => {
+      const pct = Math.round((e.detail.totalProgress || 0) * 100);
+      statusEl.textContent = `読み込み中: ${pct}%`;
+    });
+
+    mv.addEventListener('load', () => {
+      const dim = mv.getDimensions ? mv.getDimensions() : null;
+      const sizeText = dim
+        ? ` (サイズ: ${dim.x.toFixed(2)}×${dim.y.toFixed(2)}×${dim.z.toFixed(2)})`
+        : '';
+      statusEl.textContent = '読み込み完了' + sizeText;
+    });
+
+    mv.addEventListener('error', (e) => {
+      const detail = e.detail ? JSON.stringify(e.detail) : '詳細不明';
+      statusEl.textContent = 'モデル読み込みエラー: ' + detail;
+    });
+
+    setTimeout(() => {
+      if (!customElements.get('model-viewer')) {
+        statusEl.textContent = 'エラー: model-viewer スクリプトが読み込めていません';
+      }
+    }, 3000);
+  </script>
+</body>
+</html>
