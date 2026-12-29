@@ -8,7 +8,7 @@
   <!-- OGP（LINE・SNSリンクプレビュー設定） -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="2027年 お正月AR｜富士山を登る金太郎">
-  <meta property="og:description" content="アプリ不要！机や床に富士山を登る金太郎の3Dモデルを置いて楽しめます。">
+  <meta property="og:description" content="アプリ不要！机や床に3Dモデルを置いて楽しめます。">
   <meta property="og:url" content="https://shuheihayaishi.github.io/web3dar/">
   <meta property="og:image" content="https://shuheihayaishi.github.io/web3dar/ogp.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -48,6 +48,43 @@
       height: 100dvh;
       --poster-color: transparent;
     }
+    /* モデル切り替えボタン（ARボタンの少し上） */
+    .model-selector {
+      position: fixed;
+      bottom: calc(92px + env(safe-area-inset-bottom));
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      z-index: 4;
+    }
+    .model-selector::-webkit-scrollbar { display: none; }
+    .model-selector.hidden { display: none; }
+    .model-btn {
+      flex: 0 0 auto;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.6);
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-size: 13px;
+      font-weight: bold;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      cursor: pointer;
+    }
+    .model-btn.active {
+      border-color: #ffd54f;
+      background: rgba(255, 213, 79, 0.92);
+      color: #1e293b;
+    }
+    /* AR起動ボタン */
     .ar-btn {
       position: absolute;
       bottom: calc(28px + env(safe-area-inset-bottom));
@@ -97,7 +134,7 @@
     model-viewer[ar-status="object-placed"] .ar-guide {
       display: none;
     }
-    /* AR中にエラーが出た場合の控えめな通知 */
+    /* 控えめな通知トースト */
     #ar-toast {
       display: none;
       position: fixed;
@@ -115,8 +152,8 @@
 </head>
 <body>
   <header>
-    <h1>富士山を登る金太郎 AR</h1>
-    <p>指で回して見る ／ 下のボタンでAR配置</p>
+    <h1 id="page-title">富士山を登る金太郎 AR</h1>
+    <p>モデルを選んで回して見る ／ 下のボタンでAR配置</p>
   </header>
 
   <div id="ar-toast"></div>
@@ -144,10 +181,37 @@
     <div class="ar-guide">明るい床や机に向けて、スマホをゆっくり横に動かしてください</div>
   </model-viewer>
 
+  <!-- 切り替えボタン（JSで自動生成） -->
+  <div id="model-selector" class="model-selector" aria-label="3Dモデル切り替え"></div>
+
   <script>
+    // ★追加・変更したいモデルはこの配列を編集してください
+    const MODELS = [
+      {
+        id: 'kintaro-fuji',
+        label: '金太郎と富士山',
+        title: '富士山を登る金太郎 AR',
+        glb: './kintaro-fuji.glb',
+        usdz: './kintaro-fuji.usdz',
+        alt: '富士山を登る金太郎の3Dモデル'
+      },
+      {
+        id: 'dwarf',
+        label: '草むらの小人',
+        title: '草むらの小人 AR',
+        glb: './dwarf.glb',
+        usdz: './dwarf.usdz',
+        alt: '草むらの陰の小人の3Dモデル'
+      }
+    ];
+
     const mv = document.getElementById('mv');
     const arBtn = document.getElementById('ar-btn');
+    const pageTitle = document.getElementById('page-title');
+    const selector = document.getElementById('model-selector');
     const toast = document.getElementById('ar-toast');
+
+    let currentId = MODELS[0].id;
     let toastTimer = null;
 
     function showToast(msg) {
@@ -157,6 +221,42 @@
       toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 3500);
     }
 
+    function updateButtons() {
+      selector.querySelectorAll('.model-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.id === currentId);
+      });
+    }
+
+    function switchModel(model) {
+      if (model.id === currentId) return;
+      currentId = model.id;
+      updateButtons();
+
+      arBtn.disabled = true;
+      arBtn.textContent = 'モデル読み込み中...';
+      pageTitle.textContent = model.title;
+
+      mv.setAttribute('alt', model.alt);
+      mv.src = model.glb;
+      if (model.usdz) {
+        mv.setAttribute('ios-src', model.usdz);
+      } else {
+        mv.removeAttribute('ios-src');
+      }
+    }
+
+    // 切り替えボタンを生成
+    MODELS.forEach((model) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'model-btn';
+      btn.dataset.id = model.id;
+      btn.textContent = model.label;
+      btn.addEventListener('click', () => switchModel(model));
+      selector.appendChild(btn);
+    });
+    updateButtons();
+
     mv.addEventListener('load', () => {
       arBtn.disabled = false;
       arBtn.textContent = 'ARで目の前に置く';
@@ -165,13 +265,20 @@
     mv.addEventListener('error', () => {
       arBtn.disabled = true;
       arBtn.textContent = '読み込みに失敗しました';
-      showToast('通信環境を確認して再読み込みしてください');
+      showToast('ファイル名や通信環境を確認してください');
     });
 
     mv.addEventListener('ar-status', (e) => {
-      if (e.detail.status === 'failed') {
+      const status = e.detail.status;
+      if (status === 'session-started' || status === 'object-placed') {
+        selector.classList.add('hidden');
+      } else {
+        selector.classList.remove('hidden');
+      }
+
+      if (status === 'failed') {
         showToast('この環境ではARを起動できませんでした');
-      } else if (e.detail.status === 'object-placed') {
+      } else if (status === 'object-placed') {
         showToast('指で移動・ピンチで拡大縮小できます');
       }
     });
